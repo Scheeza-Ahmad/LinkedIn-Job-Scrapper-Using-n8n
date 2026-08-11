@@ -1,0 +1,194 @@
+{
+  "name": "LinkedIn Job Scrapper",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9a9cf8c1-84f7-4c5b-a28e-d0fc14f8d059",
+              "name": "domain",
+              "value": "={{ $json.body.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "9a91f3d3-ace4-4f5a-84ba-284df8e5bb81",
+              "name": "location",
+              "value": "={{ $json.body.location }}",
+              "type": "string"
+            },
+            {
+              "id": "cd09b1e8-91df-4b29-aff4-6f59d6735aee",
+              "name": "resultCount",
+              "value": "={{ $json.body.resultCount }}",
+              "type": "string"
+            },
+            {
+              "id": "55d79000-7b81-49b4-b647-eada30c2cb2f",
+              "name": "time_frame",
+              "value": "={{ $json.body.time_frame }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        208,
+        0
+      ],
+      "id": "00ba1cef-6942-4b19-bf68-247d2e619a2d",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "https://linkedin-job-search-api.p.rapidapi.com/active-jb",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "title",
+              "value": "={{ $json.domain }}"
+            },
+            {
+              "name": "location",
+              "value": "={{ $json.location }}"
+            },
+            {
+              "name": "time_frame",
+              "value": "={{ $json.time_frame }}d"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Key",
+              "value": "0850600575msh156411a1f30dfc2p192f4cjsn35f67a36dfc9"
+            },
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "linkedin-job-search-api.p.rapidapi.com"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        416,
+        0
+      ],
+      "id": "2de5d7f3-64eb-4ab1-96ce-4f659b3d6b34",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const editFields = $('Edit Fields').first().json;\nconst count = Number(editFields.resultCount) || 5;\n\n// Har job apna alag item hai (n8n ne array split kar diya tha)\nconst allJobs = $input.all().map(item => item.json);\n\nif (!Array.isArray(allJobs) || allJobs.length === 0) {\n    return [\n        {\n            json: {\n                success: false,\n                count: 0,\n                jobs: [],\n                message: \"No jobs returned by API\"\n            }\n        }\n    ];\n}\n\nconst selectedJobs = allJobs.slice(0, count);\n\nconst jobs = selectedJobs.map(job => {\n    let location = \"\";\n    if (job.locations && job.locations.length > 0 && job.locations[0].address) {\n        const addr = job.locations[0].address;\n        location = addr.addressLocality || addr.addressRegion || addr.addressCountry || \"\";\n    }\n\n    return {\n        title: job.title || \"\",\n        company: job.organization || \"\",\n        location: location,\n        link: job.url || \"\",\n        postedDate: job.date_posted || \"\"\n    };\n});\n\nreturn [\n    {\n        json: {\n            success: true,\n            count: jobs.length,\n            jobs: jobs\n        }\n    }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "c42819ed-d1b3-41aa-9c16-9ce50197f175",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "Job-Search",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "2a34eb49-d3b3-4d4a-a16e-b26792830610",
+      "name": "Job-search",
+      "webhookId": "da2e46e4-8e72-4ecd-8793-b87d2a0a38f9"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        832,
+        0
+      ],
+      "id": "0e63fade-9642-4fdf-919b-ce2404505ddf",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job-search": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0baa51f5-3b86-4f87-b4fe-2bbc78a9b40f",
+  "meta": {
+    "instanceId": "afcba1bbdb8b6a0eb7e86ced4f5a1d206adc62d6de0595ac57f2b38f65f52641"
+  },
+  "nodeGroups": [],
+  "id": "aslEnjz2UiqfHG7r",
+  "tags": []
+}
